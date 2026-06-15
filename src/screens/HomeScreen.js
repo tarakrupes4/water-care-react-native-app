@@ -41,25 +41,10 @@ export default function HomeScreen({ navigation }) {
     if (processingIds.has(item.id)) return;
     const customers = await getAllCustomers();
     const customer = customers.find(c => c.id === item.customer_id);
-    const recurringLabel = customer?.recurring_type && customer.recurring_type !== 'None'
-      ? `Next service will be auto-scheduled (${customer.recurring_type}).`
-      : 'No recurring schedule set.';
-
-    Alert.alert(
-      'Mark as Done',
-      `Mark service for ${item.customer_name} as completed today?\n\n${recurringLabel}`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Mark Done', onPress: async () => {
-            setProcessingIds(prev => new Set([...prev, item.id]));
-            await markServiceDone(item, customer);
-            await load();
-            setProcessingIds(prev => { const s = new Set(prev); s.delete(item.id); return s; });
-          },
-        },
-      ]
-    );
+    setProcessingIds(prev => new Set([...prev, item.id]));
+    await markServiceDone(item, customer);
+    await load();
+    setProcessingIds(prev => { const s = new Set(prev); s.delete(item.id); return s; });
   };
 
   const getDueColor = (diff) => {
