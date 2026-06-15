@@ -1,7 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
-  StyleSheet, Alert, RefreshControl, ScrollView,
+  StyleSheet, Alert, RefreshControl,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { getUpcomingServices, markServiceDone, getAllCustomers } from '../database/db';
@@ -11,6 +11,7 @@ import { toDisplay } from '../utils/dateUtils';
 export default function HomeScreen({ navigation }) {
   const [overdue, setOverdue] = useState([]);
   const [upcoming, setUpcoming] = useState([]);
+  const [activeTab, setActiveTab] = useState('overdue');
   const [refreshing, setRefreshing] = useState(false);
   const [processingIds, setProcessingIds] = useState(new Set());
 
@@ -19,8 +20,7 @@ export default function HomeScreen({ navigation }) {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const over = [], up = [];
     for (const item of data) {
-      const due = new Date(item.next_due_date);
-      const diff = Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+      const diff = Math.ceil((new Date(item.next_due_date) - today) / (1000 * 60 * 60 * 24));
       if (diff <= 14) over.push({ ...item, diff });
       else up.push({ ...item, diff });
     }
@@ -43,7 +43,7 @@ export default function HomeScreen({ navigation }) {
     const customer = customers.find(c => c.id === item.customer_id);
     const recurringLabel = customer?.recurring_type && customer.recurring_type !== 'None'
       ? `Next service will be auto-scheduled (${customer.recurring_type}).`
-      : 'No recurring schedule — you can set one in customer settings.';
+      : 'No recurring schedule set.';
 
     Alert.alert(
       'Mark as Done',
@@ -74,11 +74,13 @@ export default function HomeScreen({ navigation }) {
     return `Due in ${diff} days`;
   };
 
-  const renderCard = (item) => (
-    <View key={item.id.toString()} style={styles.card}>
+  const renderCard = ({ item }) => (
+    <View style={styles.card}>
       <TouchableOpacity
         style={styles.cardMain}
-        onPress={() => navigation.navigate('CustomerDetail', { customerId: item.customer_id, customerName: item.customer_name })}
+        onPress={() => navigation.navigate('CustomerDetail', {
+          customerId: item.customer_id, customerName: item.customer_name,
+        })}
       >
         <View style={styles.cardLeft}>
           <Text style={styles.cardName}>{item.customer_name}</Text>
@@ -104,11 +106,11 @@ export default function HomeScreen({ navigation }) {
     </View>
   );
 
+  const activeData = activeTab === 'overdue' ? overdue : upcoming;
+
   return (
-    <ScrollView
-      style={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
+    <View style={styles.container}>
+      {/* Top action buttons */}
       <View style={styles.btnRow}>
         <TouchableOpacity style={styles.bigBtn} onPress={() => navigation.navigate('CustomerList')}>
           <Text style={styles.bigBtnText}>👥  Customers</Text>
@@ -118,49 +120,74 @@ export default function HomeScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      {overdue.length > 0 && (
-        <>
-          <View style={styles.sectionHeader}>
-            <View style={[styles.sectionDot, { backgroundColor: '#e53935' }]} />
-            <Text style={styles.sectionTitle}>Overdue & Due Soon</Text>
-            <Text style={styles.sectionCount}>{overdue.length}</Text>
-          </View>
-          {overdue.map(renderCard)}
-        </>
-      )}
+      {/* Tabs */}
+      <View style={styles.tabBar}>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'overdue' && styles.tabActive]}
+          onPress={() => setActiveTab('overdue')}
+        >
+          <Text style={[styles.tabText, activeTab === 'overdue' && styles.tabTextActive]}>
+            ⚠️  Due / Overdue
+          </Text>
+          {overdue.length > 0 && (
+            <View style={[styles.tabBadge, { backgroundColor: activeTab === 'overdue' ? '#fff' : '#e53935' }]}>
+              <Text style={[styles.tabBadgeText, { color: activeTab === 'overdue' ? '#1565c0' : '#fff' }]}>
+                {overdue.length}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'upcoming' && styles.tabActive]}
+          onPress={() => setActiveTab('upcoming')}
+        >
+          <Text style={[styles.tabText, activeTab === 'upcoming' && styles.tabTextActive]}>
+            📅  Upcoming
+          </Text>
+          {upcoming.length > 0 && (
+            <View style={[styles.tabBadge, { backgroundColor: activeTab === 'upcoming' ? '#fff' : '#388e3c' }]}>
+              <Text style={[styles.tabBadgeText, { color: activeTab === 'upcoming' ? '#1565c0' : '#fff' }]}>
+                {upcoming.length}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </View>
 
-      {upcoming.length > 0 && (
-        <>
-          <View style={styles.sectionHeader}>
-            <View style={[styles.sectionDot, { backgroundColor: '#388e3c' }]} />
-            <Text style={styles.sectionTitle}>Upcoming Services</Text>
-            <Text style={styles.sectionCount}>{upcoming.length}</Text>
-          </View>
-          {upcoming.map(renderCard)}
-        </>
-      )}
-
-      {overdue.length === 0 && upcoming.length === 0 && (
-        <Text style={styles.emptyText}>No upcoming services. All clear! ✅</Text>
-      )}
-
-      <View style={{ height: 20 }} />
-    </ScrollView>
+      {/* List */}
+      <FlatList
+        data={activeData}
+        keyExtractor={(item) => item.id.toString()}
+        renderItem={renderCard}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        contentContainerStyle={{ padding: 12, paddingTop: 8 }}
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>
+            {activeTab === 'overdue' ? 'No overdue services. All clear! ✅' : 'No upcoming services scheduled.'}
+          </Text>
+        }
+      />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },
-  btnRow: { flexDirection: 'row', padding: 12, gap: 10 },
-  bigBtn: { flex: 1, backgroundColor: '#1976d2', borderRadius: 12, padding: 16, alignItems: 'center' },
+  btnRow: { flexDirection: 'row', padding: 12, paddingBottom: 8, gap: 10 },
+  bigBtn: { flex: 1, backgroundColor: '#1976d2', borderRadius: 12, padding: 14, alignItems: 'center' },
   exportBtn: { backgroundColor: '#2e7d32' },
-  bigBtnText: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, gap: 8 },
-  sectionDot: { width: 10, height: 10, borderRadius: 5 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#333', flex: 1 },
-  sectionCount: { backgroundColor: '#ddd', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 2, fontSize: 13, fontWeight: '700', color: '#555' },
-  emptyText: { textAlign: 'center', color: '#888', fontSize: 16, marginTop: 60 },
-  card: { backgroundColor: '#fff', marginHorizontal: 12, marginBottom: 10, borderRadius: 12, elevation: 2, overflow: 'hidden' },
+  bigBtnText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+
+  tabBar: { flexDirection: 'row', marginHorizontal: 12, marginBottom: 4, borderRadius: 12, backgroundColor: '#e0e0e0', padding: 4, gap: 4 },
+  tab: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 10, gap: 6 },
+  tabActive: { backgroundColor: '#1565c0' },
+  tabText: { fontSize: 14, fontWeight: '600', color: '#555' },
+  tabTextActive: { color: '#fff' },
+  tabBadge: { borderRadius: 10, paddingHorizontal: 7, paddingVertical: 2, minWidth: 22, alignItems: 'center' },
+  tabBadgeText: { fontSize: 12, fontWeight: '800' },
+
+  emptyText: { textAlign: 'center', color: '#888', fontSize: 15, marginTop: 60 },
+  card: { backgroundColor: '#fff', marginBottom: 10, borderRadius: 12, elevation: 2, overflow: 'hidden' },
   cardMain: { flexDirection: 'row', padding: 14, alignItems: 'center' },
   cardLeft: { flex: 1 },
   cardName: { fontSize: 18, fontWeight: '700', color: '#222' },

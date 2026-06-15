@@ -59,7 +59,22 @@ export async function addCustomer(data) {
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
     [data.name, data.phone, data.address, data.machine_type, data.installation_date, data.recurring_type, data.notes]
   );
-  return result.lastInsertRowId;
+  const customerId = result.lastInsertRowId;
+
+  // Auto-schedule first service if recurring type is set
+  if (data.recurring_type && data.recurring_type !== 'None') {
+    const { calculateNextDue, todayISO } = require('../utils/dateUtils');
+    const fromDate = data.installation_date || todayISO();
+    const nextDue = calculateNextDue(fromDate, data.recurring_type);
+    if (nextDue) {
+      await db.runAsync(
+        `INSERT INTO services (customer_id, service_date, service_type, amount, notes, next_due_date)
+         VALUES (?, ?, 'First Service Scheduled', 0, 'Auto-scheduled on customer creation', ?)`,
+        [customerId, fromDate, nextDue]
+      );
+    }
+  }
+  return customerId;
 }
 
 export async function updateCustomer(id, data) {
@@ -113,7 +128,7 @@ export async function markServiceDone(service, customer) {
   const db = await getDb();
   const today = new Date().toISOString().slice(0, 10);
   const { calculateNextDue } = require('../utils/dateUtils');
-  const nextDue = calculateNextDue(today, customer.recurring_type);
+  const nextDue = customer?.recurring_type ? calculateNextDue(today, customer.recurring_type) : null;
 
   await db.runAsync(
     `INSERT INTO services (customer_id, service_date, service_type, amount, notes, next_due_date)
