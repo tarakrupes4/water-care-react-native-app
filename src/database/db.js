@@ -180,12 +180,12 @@ export async function seedDemoData() {
   );
   await db.runAsync(
     `INSERT INTO services (customer_id, service_date, service_type, amount, notes, next_due_date)
-     VALUES (2, ?, 'Annual Maintenance', 1200, 'Full service done, UV lamp replaced', ?)`,
+     VALUES (2, ?, 'Annual Maintenance', 1200, 'Full service, UV lamp replaced', ?)`,
     [pastDate(95), pastDate(5)]
   );
   await db.runAsync(
     `INSERT INTO services (customer_id, service_date, service_type, amount, notes, next_due_date)
-     VALUES (3, ?, 'Salt Refill', 300, 'Added 2 bags of salt', ?)`,
+     VALUES (3, ?, 'Salt Regeneration', 300, 'Added 2 bags of salt', ?)`,
     [pastDate(10), futureDate(20)]
   );
 }

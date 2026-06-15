@@ -8,7 +8,7 @@ import { todayISO, calculateNextDue } from '../utils/dateUtils';
 import DatePickerInput from '../components/DatePickerInput';
 
 const SERVICE_TYPES = [
-  'Filter Change', 'Salt Refill', 'Annual Maintenance',
+  'Filter Change', 'Salt Regeneration', 'Annual Maintenance',
   'Repair', 'Installation', 'Inspection', 'Other',
 ];
 

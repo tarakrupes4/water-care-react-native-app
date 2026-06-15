@@ -40,12 +40,11 @@ export async function exportToExcel() {
   const fileUri = FileSystem.documentDirectory + `WaterCare_Backup_${today}.csv`;
 
   await FileSystem.writeAsStringAsync(fileUri, combined, {
-    encoding: FileSystem.EncodingType.UTF8,
+    encoding: 'utf8',
   });
 
   await Sharing.shareAsync(fileUri, {
     mimeType: 'text/csv',
     dialogTitle: 'Save or share your backup',
-    UTI: 'public.comma-separated-values-text',
   });
 }
